@@ -33,43 +33,44 @@
       LIBVA_DRIVER_NAME = "iHD";
     };
     systemPackages = with pkgs; [
-      gcc
-      gnumake
+      bash-language-server
+      btop
       cargo
-      git
-      delta
-      wireguard-tools
-      wget
       curl
+      delta
       dig
       dnslookup
-      rsync
-      btop
-      lazydocker
       eza
-      fd
-      ripgrep
-      jq
-      python314
-      uv
-      kitty.terminfo
-      ffmpeg-full
-      zsh-patina
       fastfetch
-      tree-sitter
-      luajitPackages.jsregexp
-      shellcheck
-      shfmt
-      bash-language-server
-      pyright
-      ruff
-      perl5Packages.PLS
+      fd
+      ffmpeg-full
+      gcc
+      git
+      gnumake
+      jq
+      kitty.terminfo
+      lazydocker
       lua-language-server
+      luajitPackages.jsregexp
       nixd
       nixfmt
+      nmap
+      perl5Packages.PLS
+      pyright
+      python314
+      ripgrep
+      rsync
+      ruff
+      shellcheck
+      shfmt
+      tree-sitter
+      uv
       vscode-json-languageserver
+      wget
+      wireguard-tools
       yaml-language-server
       yamlfmt
+      zsh-patina
     ];
   };
   users = {
@@ -426,10 +427,10 @@
           static_configs = [
             {
               targets = [
-                "https://jellyfin.loganphinney.com"
-                "https://seerr.loganphinney.com"
                 "https://grafana.loganphinney.com"
                 "https://immich.loganphinney.com"
+                "https://jellyfin.loganphinney.com"
+                "https://seerr.loganphinney.com"
               ];
             }
           ];
@@ -493,14 +494,14 @@
           let
             services = {
               caddy = "caddy";
-              jellyfin = "jellyfin";
-              seerr = "seerr";
-              prowlarr = "prowlarr";
-              sonarr = "sonarr";
-              radarr = "radarr";
-              qbittorrent = "qbittorrent";
-              immich = "immich-server";
               grafana = "grafana";
+              immich = "immich-server";
+              jellyfin = "jellyfin";
+              prowlarr = "prowlarr";
+              qbittorrent = "qbittorrent";
+              radarr = "radarr";
+              seerr = "seerr";
+              sonarr = "sonarr";
             };
           in
           {

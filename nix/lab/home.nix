@@ -52,8 +52,8 @@
         nixed = "nvim -c 'cd $NH_FLAKE' $NH_FLAKE";
         nixupdate = "sudo nixos-rebuild switch --flake $NH_FLAKE";
         nixupgrade = "sudo nix flake update --flake $NH_FLAKE";
-        nhupdate = "nh os switch -d always --no-rom";
-        nhupgrade = "nh os switch -u -d always";
+        nhupdate = "nh os switch --no-rom";
+        nhupgrade = "nh os switch -u";
         nhclean = "nh clean all -k 3";
       };
     };

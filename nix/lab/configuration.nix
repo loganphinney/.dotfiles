@@ -6,7 +6,10 @@
     extra-substituters = [ "https://install.determinate.systems" ];
     extra-trusted-public-keys = [ "cache.flakehub.com-3:hJuILl5sVK4iKm86JzgdXW12Y2Hwd5G07qKtHTOcDCM=" ];
   };
-  nixpkgs.config.permittedInsecurePackages = [ "intel-media-sdk-23.2.2" ];
+  nixpkgs.config = {
+    allowUnfree = true;
+    permittedInsecurePackages = [ "intel-media-sdk-23.2.2" ];
+  };
   boot = {
     kernelPackages = pkgs.linuxPackages_latest;
     loader.systemd-boot.enable = true;
@@ -48,10 +51,12 @@
       git
       gnumake
       jq
+      kiro-cli
       kitty.terminfo
       lazydocker
       lua-language-server
       luajitPackages.jsregexp
+      mcp-nixos
       nixd
       nixfmt
       nmap

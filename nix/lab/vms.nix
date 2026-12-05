@@ -6,12 +6,6 @@
 }:
 let
   sharedConfig = {
-    system.stateVersion = "27.05";
-    networking = {
-      useNetworkd = true;
-      useDHCP = false;
-      firewall.allowedTCPPorts = [ 8080 ];
-    };
     microvm = {
       hypervisor = "qemu";
       mem = 256;
@@ -25,17 +19,15 @@ let
         }
       ];
     };
-    services.openssh = {
-      enable = true;
-      settings.PermitRootLogin = "yes";
+    system.stateVersion = "27.05";
+    boot.kernelPackages = pkgs.linuxPackages_latest;
+    networking = {
+      useNetworkd = true;
+      useDHCP = false;
+      firewall.allowedTCPPorts = [ 8080 ];
     };
-    users.users.root = {
-      shell = pkgs.zsh;
-      openssh.authorizedKeys.keys = [
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC4O1vANM4piUIfJe77+ENlKQis+iuKERGG4L3duVBYn loganp@nix-lab"
-        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIH4GJjV2o/IE2URjc6OEJkkiTCa7QvJxVY1fpcO0XM7 loganp@nixos-loganp"
-      ];
-    };
+    security.sudo.wheelNeedsPassword = false;
+    services.openssh.enable = true;
     environment.systemPackages = with pkgs; [
       btop
       dig
@@ -44,13 +36,23 @@ let
       nmap
       rsync
     ];
+    users.users.loganp = {
+      isNormalUser = true;
+      shell = pkgs.zsh;
+      extraGroups = [ "wheel" ];
+      openssh.authorizedKeys.keys = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC4O1vANM4piUIfJe77+ENlKQis+iuKERGG4L3duVBYn loganp@nix-lab"
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIH4GJjV2o/IE2URjc6OEJkkiTCa7QvJxVY1fpcO0XM7 loganp@nixos-loganp"
+      ];
+    };
     programs = {
       zsh = {
         enable = true;
         enableBashCompletion = true;
         enableCompletion = true;
         enableGlobalCompInit = false;
-        promptInit = ''PROMPT="%B%F{1}[%1~]%f%b%F{8}%#%f "'';
+        promptInit = "PROMPT='%B%F{1}[%1~]%f%b%F{8}%#%f '";
+        shellInit = "zsh-newuser-install() { }";
         shellAliases = {
           "~" = "cd $HOME";
           "-" = "cd -";
@@ -73,7 +75,7 @@ let
         enableMotdInSSHD = true;
         settings.banner = {
           color = "white";
-          command = "${pkgs.fastfetch}/bin/fastfetch --pipe false --structure-disabled title:shell:terminal:packages:display:locale --logo-color-1 yellow --logo-color-2 green --logo-color-3 blue --logo-color-4 magenta --logo-color-5 red --logo-color-6 cyan";
+          command = "${pkgs.fastfetch}/bin/fastfetch --pipe false -l none --structure-disabled shell:terminal:packages:display:locale:colors:host:swap:cpu:title"; # --logo-color-1 yellow --logo-color-2 green --logo-color-3 blue --logo-color-4 magenta --logo-color-5 red --logo-color-6 cyan
         };
       };
     };
@@ -159,13 +161,9 @@ in
       externalInterface = "enp0s31f6";
     };
     firewall.extraCommands = ''
-      iptables -t nat -A PREROUTING -i enp0s31f6 -p tcp --dport 2201 -j DNAT --to-destination 10.100.0.10:22
-      iptables -t nat -A PREROUTING -i enp0s31f6 -p tcp --dport 2202 -j DNAT --to-destination 10.100.0.11:22
-      iptables -t nat -A PREROUTING -i enp0s31f6 -p tcp --dport 2203 -j DNAT --to-destination 10.100.0.12:22
       iptables -t nat -A PREROUTING -i enp0s31f6 -p tcp --dport 9991 -j DNAT --to-destination 10.100.0.10:8080
       iptables -t nat -A PREROUTING -i enp0s31f6 -p tcp --dport 9992 -j DNAT --to-destination 10.100.0.11:8080
       iptables -t nat -A PREROUTING -i enp0s31f6 -p tcp --dport 9993 -j DNAT --to-destination 10.100.0.12:8080
-      iptables -A FORWARD -i enp0s31f6 -o microvm-br0 -p tcp --dport 22 -d 10.100.0.0/24 -j ACCEPT
       iptables -A FORWARD -i enp0s31f6 -o microvm-br0 -p tcp --dport 8080 -d 10.100.0.0/24 -j ACCEPT
       iptables -A FORWARD -i microvm-br0 -o enp0s31f6 -s 10.100.0.0/24 -m state --state RELATED,ESTABLISHED -j ACCEPT
     '';

@@ -51,7 +51,6 @@
       git
       gnumake
       jq
-      kiro-cli
       kitty.terminfo
       lazydocker
       lua-language-server

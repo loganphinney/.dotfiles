@@ -27,9 +27,13 @@ let
       firewall.allowedTCPPorts = [ 8080 ];
     };
     security.sudo.wheelNeedsPassword = false;
-    services.openssh.enable = true;
+    services.openssh = {
+      enable = true;
+      ports = [ 2222 ];
+    };
     environment.systemPackages = with pkgs; [
       btop
+      curl
       dig
       eza
       kitty.terminfo
@@ -80,14 +84,14 @@ let
       };
     };
   };
-  mkVM =
+  mkVm =
     {
       name,
       vmId,
       extraConfig ? { },
     }:
     let
-      ip = "10.100.0.${toString (10 + vmId)}";
+      ip = "10.1.1.${toString (10 + vmId)}";
       mac = "02:00:00:01:00:${lib.strings.fixedWidthString 2 "0" (toString (vmId + 1))}";
     in
     {
@@ -114,9 +118,27 @@ let
           };
           systemd.network.networks."20-lan" = {
             matchConfig.Type = "ether";
-            addresses = [ { Address = "${ip}/24"; } ];
-            routes = [ { Gateway = "10.100.0.1"; } ];
-            dns = [ "10.100.0.1" ];
+            addresses = [
+              { Address = "${ip}/32"; }
+              { Address = "fec0::${lib.toHexString (10 + vmId)}/128"; }
+            ];
+            routes = [
+              {
+                Destination = "10.1.1.1/32";
+                GatewayOnLink = true;
+              }
+              {
+                Destination = "0.0.0.0/0";
+                Gateway = "10.1.1.1";
+                GatewayOnLink = true;
+              }
+              {
+                Destination = "::/0";
+                Gateway = "fec0::";
+                GatewayOnLink = true;
+              }
+            ];
+            dns = [ "10.1.1.1" ];
           };
           services.nginx = {
             enable = true;
@@ -136,36 +158,48 @@ let
     };
 in
 {
-  systemd.network = {
-    netdevs."10-microvm-br0" = {
-      netdevConfig = {
-        Kind = "bridge";
-        Name = "microvm-br0";
-      };
-    };
-    networks = {
-      "10-microvm-br0" = {
-        matchConfig.Name = "microvm-br0";
-        addresses = [ { Address = "10.100.0.1/24"; } ];
-      };
-      "11-microvm-tap" = {
-        matchConfig.Name = "vm-*";
-        networkConfig.Bridge = "microvm-br0";
-      };
-    };
-  };
+  systemd.network.networks = builtins.listToAttrs (
+    map
+      (vmId: {
+        name = "30-vm${toString vmId}";
+        value = {
+          matchConfig.Name = "vm-vm${toString vmId}";
+          address = [
+            "10.1.1.1/32"
+            "fec0::/128"
+          ];
+          routes = [
+            { Destination = "10.1.1.${toString (10 + vmId)}/32"; }
+            { Destination = "fec0::${lib.toHexString (10 + vmId)}/128"; }
+          ];
+          networkConfig = {
+            IPv4Forwarding = true;
+            IPv6Forwarding = true;
+          };
+        };
+      })
+      [
+        0
+        1
+        2
+      ]
+  );
   networking = {
     nat = {
       enable = true;
-      internalInterfaces = [ "microvm-br0" ];
+      internalIPs = [ "10.1.1.0/24" ];
       externalInterface = "enp0s31f6";
     };
     firewall.extraCommands = ''
-      iptables -t nat -A PREROUTING -i enp0s31f6 -p tcp --dport 9991 -j DNAT --to-destination 10.100.0.10:8080
-      iptables -t nat -A PREROUTING -i enp0s31f6 -p tcp --dport 9992 -j DNAT --to-destination 10.100.0.11:8080
-      iptables -t nat -A PREROUTING -i enp0s31f6 -p tcp --dport 9993 -j DNAT --to-destination 10.100.0.12:8080
-      iptables -A FORWARD -i enp0s31f6 -o microvm-br0 -p tcp --dport 8080 -d 10.100.0.0/24 -j ACCEPT
-      iptables -A FORWARD -i microvm-br0 -o enp0s31f6 -s 10.100.0.0/24 -m state --state RELATED,ESTABLISHED -j ACCEPT
+      iptables -t nat -A PREROUTING -i enp0s31f6 -p tcp --dport 9991 -j DNAT --to-destination 10.1.1.10:8080
+      iptables -t nat -A PREROUTING -i enp0s31f6 -p tcp --dport 9992 -j DNAT --to-destination 10.1.1.11:8080
+      iptables -t nat -A PREROUTING -i enp0s31f6 -p tcp --dport 9993 -j DNAT --to-destination 10.1.1.12:8080
+      iptables -A FORWARD -i enp0s31f6 -o vm-vm0 -p tcp --dport 8080 -d 10.1.1.10/32 -j ACCEPT
+      iptables -A FORWARD -i enp0s31f6 -o vm-vm1 -p tcp --dport 8080 -d 10.1.1.11/32 -j ACCEPT
+      iptables -A FORWARD -i enp0s31f6 -o vm-vm2 -p tcp --dport 8080 -d 10.1.1.12/32 -j ACCEPT
+      iptables -A FORWARD -i vm-vm0 -o enp0s31f6 -s 10.1.1.10/32 -m state --state RELATED,ESTABLISHED -j ACCEPT
+      iptables -A FORWARD -i vm-vm1 -o enp0s31f6 -s 10.1.1.11/32 -m state --state RELATED,ESTABLISHED -j ACCEPT
+      iptables -A FORWARD -i vm-vm2 -o enp0s31f6 -s 10.1.1.12/32 -m state --state RELATED,ESTABLISHED -j ACCEPT
     '';
   };
   microvm.autostart = [
@@ -174,18 +208,18 @@ in
     "vm2"
   ];
   microvm.vms = {
-    vm0 = mkVM {
+    vm0 = mkVm {
       name = "vm0";
       vmId = 0;
       # extraConfig = { services.foo.enable = true; };
     };
 
-    vm1 = mkVM {
+    vm1 = mkVm {
       name = "vm1";
       vmId = 1;
     };
 
-    vm2 = mkVM {
+    vm2 = mkVm {
       name = "vm2";
       vmId = 2;
     };

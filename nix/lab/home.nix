@@ -1,4 +1,30 @@
-{ pkgs, inputs, ... }: {
+{
+  pkgs,
+  inputs,
+  lib,
+  ...
+}:
+let
+  c = {
+    base = "#191724";
+    surface = "#1f1d2e";
+    overlay = "#26233a";
+    muted = "#6e6a86";
+    subtle = "#908caa";
+    text = "#e0def4";
+    love = "#eb6f92";
+    gold = "#f6c177";
+    rose = "#ebbcba";
+    pine = "#3e8fb0";
+    pine-orig = "#31748f";
+    foam = "#9ccfd8";
+    iris = "#c4a7e7";
+    hlLow = "#21202e";
+    hlMed = "#403d52";
+    hlHigh = "#524f67";
+  };
+in
+{
   nix.registry.nixpkgs.flake = inputs.nixpkgs;
   home = {
     username = "loganp";
@@ -13,7 +39,19 @@
   programs = {
     zsh = {
       enable = true;
-      initContent = "PROMPT='%F{8}[%1~]%#%f '";
+      initContent =
+        let
+          prompt = lib.mkOrder 500 ''
+            PROMPT="%F{8}[%1~]%#%f "
+          '';
+          misc = lib.mkOrder 1000 ''
+            source <(kubectl completion zsh)
+          '';
+        in
+        lib.mkMerge [
+          prompt
+          misc
+        ];
       enableCompletion = true;
       completionInit = ''
         fpath=(/run/current-system/sw/share/zsh/site-functions /run/current-system/sw/share/zsh/$ZSH_VERSION/functions $fpath)
@@ -277,6 +315,149 @@
               '';
             }
           ];
+        };
+      };
+    };
+    k9s = {
+      enable = true;
+      settings = {
+        k9s = {
+          refreshRate = 3;
+          ui = {
+            enableMouse = true;
+            logoless = true;
+            reactive = true;
+          };
+          logger = {
+            textWrap = true;
+          };
+        };
+      };
+      skins.rose-pine = {
+        k9s = {
+          body = {
+            fgColor = c.text;
+            bgColor = c.base;
+            logoColor = c.iris;
+          };
+          prompt = {
+            fgColor = c.text;
+            bgColor = c.surface;
+            suggestColor = c.foam;
+          };
+          help = {
+            fgColor = c.text;
+            bgColor = c.base;
+            sectionColor = c.pine;
+            keyColor = c.foam;
+            numKeyColor = c.rose;
+          };
+          frame = {
+            title = {
+              fgColor = c.pine;
+              bgColor = c.base;
+              highlightColor = c.iris;
+              counterColor = c.gold;
+              filterColor = c.pine;
+            };
+            border = {
+              fgColor = c.iris;
+              focusColor = c.foam;
+            };
+            menu = {
+              fgColor = c.text;
+              keyColor = c.foam;
+              numKeyColor = c.rose;
+            };
+            crumbs = {
+              fgColor = c.base;
+              bgColor = c.iris;
+              activeColor = c.rose;
+            };
+            status = {
+              newColor = c.foam;
+              modifyColor = c.foam;
+              addColor = c.pine;
+              pendingColor = c.love;
+              errorColor = c.love;
+              highlightColor = c.rose;
+              killColor = c.iris;
+              completedColor = c.subtle;
+            };
+          };
+          info = {
+            fgColor = c.pine;
+            sectionColor = c.text;
+          };
+          views = {
+            table = {
+              fgColor = c.text;
+              bgColor = c.base;
+              cursorFgColor = c.surface;
+              cursorBgColor = c.base;
+              markColor = c.iris;
+              header = {
+                fgColor = c.gold;
+                bgColor = c.base;
+                sorterColor = c.rose;
+              };
+            };
+            xray = {
+              fgColor = c.text;
+              bgColor = c.base;
+              cursorColor = c.hlHigh;
+              cursorTextColor = c.base;
+              graphicColor = c.iris;
+            };
+            charts = {
+              bgColor = c.base;
+              chartBgColor = c.base;
+              dialBgColor = c.base;
+              defaultDialColors = [
+                c.pine
+                c.love
+              ];
+              defaultChartColors = [
+                c.pine
+                c.love
+              ];
+              resourceColors = {
+                cpu = [
+                  c.iris
+                  c.foam
+                ];
+                mem = [
+                  c.gold
+                  c.love
+                ];
+              };
+            };
+            yaml = {
+              keyColor = c.foam;
+              valueColor = c.text;
+              colonColor = c.subtle;
+            };
+            logs = {
+              fgColor = c.text;
+              bgColor = c.base;
+              indicator = {
+                fgColor = c.foam;
+                bgColor = c.base;
+                toggleOnColor = c.pine;
+                toggleOffColor = c.subtle;
+              };
+            };
+          };
+          dialog = {
+            fgColor = c.gold;
+            bgColor = c.muted;
+            buttonFgColor = c.base;
+            buttonBgColor = c.text;
+            buttonFocusFgColor = c.base;
+            buttonFocusBgColor = c.iris;
+            labelFgColor = c.rose;
+            fieldFgColor = c.text;
+          };
         };
       };
     };

@@ -52,6 +52,7 @@
       gnumake
       jq
       kitty.terminfo
+      kubectl
       lazydocker
       lua-language-server
       luajitPackages.jsregexp

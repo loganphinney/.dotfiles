@@ -24,7 +24,9 @@ let
     networking = {
       useNetworkd = true;
       useDHCP = false;
-      firewall.allowedTCPPorts = [ 8080 ];
+      firewall = {
+        allowedTCPPorts = [ 8080 ];
+      };
     };
     security.sudo.wheelNeedsPassword = false;
     services.openssh = {
@@ -79,7 +81,7 @@ let
         enableMotdInSSHD = true;
         settings.banner = {
           color = "white";
-          command = "${pkgs.fastfetch}/bin/fastfetch --pipe false -l none --structure-disabled shell:terminal:packages:display:locale:colors:host:swap:cpu:title"; # --logo-color-1 yellow --logo-color-2 green --logo-color-3 blue --logo-color-4 magenta --logo-color-5 red --logo-color-6 cyan
+          command = "${pkgs.fastfetch}/bin/fastfetch --pipe false -l none --structure-disabled shell:terminal:packages:display:locale:colors:host:swap:cpu:title";
         };
       };
     };
@@ -117,11 +119,8 @@ let
             ];
           };
           systemd.network.networks."20-lan" = {
-            matchConfig.Type = "ether";
-            addresses = [
-              { Address = "${ip}/32"; }
-              { Address = "fec0::${lib.toHexString (10 + vmId)}/128"; }
-            ];
+            matchConfig.MACAddress = mac;
+            addresses = [ { Address = "${ip}/32"; } ];
             routes = [
               {
                 Destination = "10.1.1.1/32";
@@ -132,13 +131,11 @@ let
                 Gateway = "10.1.1.1";
                 GatewayOnLink = true;
               }
-              {
-                Destination = "::/0";
-                Gateway = "fec0::";
-                GatewayOnLink = true;
-              }
             ];
-            dns = [ "10.1.1.1" ];
+            dns = [
+              "1.1.1.1"
+              "8.8.8.8"
+            ];
           };
           services.nginx = {
             enable = true;
@@ -164,18 +161,9 @@ in
         name = "30-vm${toString vmId}";
         value = {
           matchConfig.Name = "vm-vm${toString vmId}";
-          address = [
-            "10.1.1.1/32"
-            "fec0::/128"
-          ];
-          routes = [
-            { Destination = "10.1.1.${toString (10 + vmId)}/32"; }
-            { Destination = "fec0::${lib.toHexString (10 + vmId)}/128"; }
-          ];
-          networkConfig = {
-            IPv4Forwarding = true;
-            IPv6Forwarding = true;
-          };
+          address = [ "10.1.1.1/32" ];
+          routes = [ { Destination = "10.1.1.${toString (10 + vmId)}/32"; } ];
+          networkConfig.IPv4Forwarding = true;
         };
       })
       [
@@ -200,6 +188,12 @@ in
       iptables -A FORWARD -i vm-vm0 -o enp0s31f6 -s 10.1.1.10/32 -m state --state RELATED,ESTABLISHED -j ACCEPT
       iptables -A FORWARD -i vm-vm1 -o enp0s31f6 -s 10.1.1.11/32 -m state --state RELATED,ESTABLISHED -j ACCEPT
       iptables -A FORWARD -i vm-vm2 -o enp0s31f6 -s 10.1.1.12/32 -m state --state RELATED,ESTABLISHED -j ACCEPT
+      iptables -I FORWARD 1 -i vm-vm0 -o vm-vm1 -j ACCEPT
+      iptables -I FORWARD 1 -i vm-vm0 -o vm-vm2 -j ACCEPT
+      iptables -I FORWARD 1 -i vm-vm1 -o vm-vm0 -j ACCEPT
+      iptables -I FORWARD 1 -i vm-vm1 -o vm-vm2 -j ACCEPT
+      iptables -I FORWARD 1 -i vm-vm2 -o vm-vm0 -j ACCEPT
+      iptables -I FORWARD 1 -i vm-vm2 -o vm-vm1 -j ACCEPT
     '';
   };
   microvm.autostart = [
@@ -211,17 +205,106 @@ in
     vm0 = mkVm {
       name = "vm0";
       vmId = 0;
-      # extraConfig = { services.foo.enable = true; };
+      extraConfig = {
+        microvm.mem = lib.mkForce 2560;
+        microvm.vcpu = lib.mkForce 2;
+        services.nginx.enable = lib.mkForce false;
+        networking.firewall.allowedTCPPorts = [
+          6443
+          10250
+        ];
+        networking.firewall.allowedUDPPorts = [ 8472 ];
+        services.k3s = {
+          enable = true;
+          role = "server";
+          token = "k3s-lab-token-insecure";
+          extraFlags = [
+            "--disable=traefik"
+            "--disable=servicelb"
+          ];
+          manifests.nginx.content = [
+            {
+              apiVersion = "v1";
+              kind = "Namespace";
+              metadata.name = "services";
+            }
+            {
+              apiVersion = "apps/v1";
+              kind = "Deployment";
+              metadata = {
+                name = "nginx";
+                namespace = "services";
+              };
+              spec = {
+                replicas = 1;
+                selector.matchLabels.app = "nginx";
+                template = {
+                  metadata.labels.app = "nginx";
+                  spec.containers = [
+                    {
+                      name = "nginx";
+                      image = "nginx:alpine";
+                      ports = [ { containerPort = 80; } ];
+                    }
+                  ];
+                };
+              };
+            }
+            {
+              apiVersion = "v1";
+              kind = "Service";
+              metadata = {
+                name = "nginx";
+                namespace = "services";
+              };
+              spec = {
+                type = "NodePort";
+                selector.app = "nginx";
+                ports = [
+                  {
+                    port = 80;
+                    targetPort = 80;
+                    nodePort = 30080;
+                    protocol = "TCP";
+                  }
+                ];
+              };
+            }
+          ];
+        };
+      };
     };
-
     vm1 = mkVm {
       name = "vm1";
       vmId = 1;
+      extraConfig = {
+        microvm.mem = lib.mkForce 512;
+        services.nginx.enable = lib.mkForce false;
+        services.k3s = {
+          enable = true;
+          role = "agent";
+          serverAddr = "https://10.1.1.10:6443";
+          token = "k3s-lab-token-insecure";
+        };
+        networking.firewall.allowedTCPPorts = [ 10250 ];
+        networking.firewall.allowedUDPPorts = [ 8472 ];
+      };
     };
-
     vm2 = mkVm {
       name = "vm2";
       vmId = 2;
+      extraConfig = {
+        microvm.mem = lib.mkForce 512;
+        services.nginx.enable = lib.mkForce false;
+        services.k3s = {
+          enable = true;
+          role = "agent";
+          serverAddr = "https://10.1.1.10:6443";
+          token = "k3s-lab-token-insecure";
+        };
+        networking.firewall.allowedTCPPorts = [ 10250 ];
+        networking.firewall.allowedUDPPorts = [ 8472 ];
+      };
     };
   };
 }

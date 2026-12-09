@@ -6,6 +6,7 @@
     lanzaboote.inputs.nixpkgs.follows = "nixpkgs";
     home-manager.url = "https://flakehub.com/f/nix-community/home-manager/0.1";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
+    noctalia.url = "github:NixOS/nixpkgs/d17d4d68d6be8fd27e6238db93c19eaf165d5d00";
     niri.url = "github:epireyn/niri-flake";
     niri.inputs.nixpkgs.follows = "nixpkgs";
     umbriel.url = "github:noctalia-dev/umbriel/6313df92ff369ae9e3e35c2a4370178dd565189b";
@@ -17,6 +18,7 @@
       determinate,
       lanzaboote,
       home-manager,
+      noctalia,
       niri,
       umbriel,
       ...

@@ -622,15 +622,7 @@ in
     noctalia = {
       enable = true;
       checkConfig = true;
-      package =
-        let
-          fivesevenzero = fetchTarball {
-            url = "https://github.com/NixOS/nixpkgs/archive/d17d4d68d6be8fd27e6238db93c19eaf165d5d00.tar.gz";
-            sha256 = "sha256-tRLepHDE2dvPNm+ZOLXbBMCdPoIL1lLP1+Yrwt5s0pQ=";
-          };
-          pinnedPkgs = import fivesevenzero { system = pkgs.system; };
-        in
-        pinnedPkgs.noctalia;
+      package = inputs.noctalia.legacyPackages.${pkgs.system}.noctalia;
       settings = {
         bar.widgets = {
           auto_hide = true;

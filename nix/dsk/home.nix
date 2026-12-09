@@ -4,6 +4,26 @@
   inputs,
   ...
 }:
+let
+  c = {
+    base = "#191724";
+    surface = "#1f1d2e";
+    overlay = "#26233a";
+    muted = "#6e6a86";
+    subtle = "#908caa";
+    text = "#e0def4";
+    love = "#eb6f92";
+    gold = "#f6c177";
+    rose = "#ebbcba";
+    pine = "#3e8fb0";
+    pine-orig = "#31748f";
+    foam = "#9ccfd8";
+    iris = "#c4a7e7";
+    hlLow = "#21202e";
+    hlMed = "#403d52";
+    hlHigh = "#524f67";
+  };
+in
 {
   nix.registry.nixpkgs.flake = inputs.nixpkgs;
   home = {
@@ -24,6 +44,7 @@
         fpath=(/run/current-system/sw/share/zsh/site-functions /run/current-system/sw/share/zsh/$ZSH_VERSION/functions $fpath)
         autoload -Uz compinit bashcompinit
         compinit -C; bashcompinit
+        zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
       '';
       history = {
         size = 250000;
@@ -31,20 +52,13 @@
         append = true;
         ignoreDups = true;
         ignoreAllDups = true;
+        findNoDups = true;
+        expireDuplicatesFirst = true;
       };
-      plugins = [
-        {
-          name = "zsh-patina";
-          src = pkgs.zsh-patina.src;
-        }
+      setOptions = [
+        "HIST_REDUCE_BLANKS"
+        "LIST_PACKED"
       ];
-      initContent =
-        let
-          prompt = lib.mkOrder 500 ''
-            PROMPT="%B%F{2}[%1~]%f%b%F{8}%#%f "
-          '';
-        in
-        lib.mkMerge [ prompt ];
       shellAliases = {
         "~" = "cd $HOME";
         "-" = "cd -";
@@ -66,19 +80,28 @@
         nixed = "nvim -c 'cd $NH_FLAKE' $NH_FLAKE";
         nixupdate = "sudo nixos-rebuild switch --flake $NH_FLAKE";
         nixupgrade = "sudo nix flake update --flake $NH_FLAKE";
-        nhupdate = "nh os switch -d always --no-rom";
-        nhupgrade = "nh os switch -u -d always";
+        nhupdate = "nh os switch --no-rom";
+        nhupgrade = "nh os switch -u";
       };
-    };
-    direnv = {
-      enable = true;
-      nix-direnv.enable = true;
-      enableZshIntegration = true;
-      config.global = {
-        warn_timeout = "60s";
-        hide_env_diff = true;
-        log_format = "-";
-      };
+      plugins = [
+        {
+          name = "zsh-patina";
+          src = pkgs.zsh-patina.src;
+        }
+      ];
+      initContent =
+        let
+          prompt = lib.mkOrder 500 ''
+            PROMPT="%B%F{2}[%1~]%f%b%F{8}%#%f "
+          '';
+          misc = lib.mkOrder 1000 ''
+            source <(kubectl completion zsh)
+          '';
+        in
+        lib.mkMerge [
+          prompt
+          misc
+        ];
     };
     kitty = {
       enable = true;
@@ -192,6 +215,16 @@
         cpu
       ];
     };
+    direnv = {
+      enable = true;
+      nix-direnv.enable = true;
+      enableZshIntegration = true;
+      config.global = {
+        warn_timeout = "60s";
+        hide_env_diff = true;
+        log_format = "-";
+      };
+    };
     vim = {
       enable = true;
       plugins = [
@@ -272,6 +305,26 @@
         prompt = "#908caa";
       };
     };
+    delta = {
+      enable = true;
+      enableGitIntegration = true;
+      options = {
+        dark = true;
+        syntax-theme = "none";
+        hunk-header-style = "omit";
+        minus-style = "red normal";
+        minus-emph-style = "red normal";
+        plus-style = "green normal";
+        plus-emph-style = "green normal";
+        line-numbers-minus-style = "red";
+        line-numbers-plus-style = "green";
+        line-numbers-zero-style = "#524f67";
+        zero-style = "#524f67 normal";
+        file-style = "bold cyan";
+        file-decoration-style = "magenta ul";
+        line-numbers-right-style = "#21202e";
+      };
+    };
     bat = {
       enable = true;
       config = {
@@ -311,35 +364,16 @@
       enable = true;
       settings = {
         promptToReturnFromSubprocess = false;
-        gui.theme = {
-          inactiveBorderColor = [ "#6e6a86" ];
-        };
-        git = {
-          diffRenderers = [
-            {
-              command = builtins.replaceStrings [ "\n" ] [ " " ] ''
-                delta --dark --paging=never --hunk-header-style=omit
-                --minus-style="red normal" --minus-emph-style="red normal"
-                --plus-style="green normal" --plus-emph-style="green normal"
-                --line-numbers-minus-style="red" --line-numbers-plus-style="green"
-                --line-numbers-zero-style="#524f67" --zero-style="#524f67 normal"
-                --file-style="bold cyan" --file-decoration-style="magenta ul"
-                --line-numbers-right-style="#21202e" --syntax-theme=none
-              '';
-            }
-            {
-              command = builtins.replaceStrings [ "\n" ] [ " " ] ''
-                delta --dark --paging=never --hunk-header-style=omit
-                --minus-style="red normal" --minus-emph-style="red normal"
-                --plus-style="syntax normal" --plus-emph-style="syntax normal"
-                --line-numbers-minus-style="red" --line-numbers-plus-style="green"
-                --line-numbers-zero-style="#524f67" --zero-style="#524f67 normal"
-                --file-style="bold cyan" --file-decoration-style="magenta ul"
-                --line-numbers-right-style="#21202e" --syntax-theme=rose-pine
-              '';
-            }
-          ];
-        };
+        gui.theme.inactiveBorderColor = [ "#6e6a86" ];
+        git.diffRenderers = [
+          { command = "delta --paging=never"; }
+          {
+            command = builtins.replaceStrings [ "\n" ] [ " " ] ''
+              delta --paging=never --syntax-theme=rose-pine
+              --plus-style="syntax normal" --plus-emph-style="syntax normal"
+            '';
+          }
+        ];
       };
     };
     obsidian = {
@@ -365,236 +399,6 @@
               text = "body { --file-line-width: 33vw; }";
             }
           ];
-        };
-      };
-    };
-    umbriel = {
-      enable = true;
-      settings = {
-        general = {
-          autostart = [ "noctalia" ];
-          xwayland = true;
-          show_cheatsheet = false;
-          focus_on_activate = false;
-        };
-        output."ASUSTek COMPUTER INC XG27AQDMES W3LMTR023783" = {
-          focus_at_startup = true;
-          mode = "2560x1440@239.970";
-          hdr = "on";
-          sdr_white = 400;
-          bit_depth = 10;
-          tearing = true;
-        };
-        appearance = {
-          corner_radius = 0;
-          blur.enabled = false;
-        };
-        input = {
-          cursor.theme = "BreezeX-RosePine-Linux";
-        };
-        keybinds = {
-          # Applications and session
-          "Mod+Return" = {
-            action = "spawn kitty";
-            repeat = false;
-          };
-          "Mod" = "spawn noctalia msg panel-toggle launcher";
-          "Mod+Q" = {
-            action = "window-close";
-            repeat = false;
-          };
-          "Mod+Escape" = "session-quit";
-          "Mod+Shift+Escape" = {
-            action = "shortcuts-inhibit-toggle";
-            allow_when_inhibited = true;
-            repeat = false;
-          };
-          # Media, volume and brightness keys from any input device, routed through the
-          # Noctalia shell so its OSDs show. Safe while the session is locked.
-          # https://docs.noctalia.dev/noctalia/compositor-settings/umbriel
-          "XF86AudioRaiseVolume" = {
-            action = "spawn noctalia msg volume-up";
-            allow_when_locked = true;
-          };
-          "XF86AudioLowerVolume" = {
-            action = "spawn noctalia msg volume-down";
-            allow_when_locked = true;
-          };
-          "XF86AudioMute" = {
-            action = "spawn noctalia msg volume-mute";
-            allow_when_locked = true;
-            repeat = false;
-          };
-          "XF86AudioPlay" = {
-            action = "spawn noctalia msg media toggle";
-            allow_when_locked = true;
-            repeat = false;
-          };
-          "XF86AudioNext" = {
-            action = "spawn noctalia msg media next";
-            allow_when_locked = true;
-          };
-          "XF86AudioPrev" = {
-            action = "spawn noctalia msg media previous";
-            allow_when_locked = true;
-          };
-          "XF86MonBrightnessUp" = {
-            action = "spawn noctalia msg brightness-up";
-            allow_when_locked = true;
-          };
-          "XF86MonBrightnessDown" = {
-            action = "spawn noctalia msg brightness-down";
-            allow_when_locked = true;
-          };
-          # Focus and movement
-          "Mod+Left" = "window-focus-left";
-          "Mod+Down" = "window-focus-down";
-          "Mod+Up" = "window-focus-up";
-          "Mod+Right" = "window-focus-right";
-          "Mod+H" = "window-focus-left";
-          "Mod+J" = "window-focus-down";
-          "Mod+K" = "window-focus-up";
-          "Mod+L" = "window-focus-right";
-          "Mod+F1" = "window-focus-next";
-          "Mod+Shift+Left" = "column-move-left";
-          "Mod+Shift+Down" = "window-move-down";
-          "Mod+Shift+Up" = "window-move-up";
-          "Mod+Shift+Right" = "column-move-right";
-          # Window state and layout
-          "Mod+T" = {
-            action = "window-toggle-floating";
-            repeat = false;
-          };
-          "Mod+Shift+T" = {
-            action = "window-focus-switch-floating";
-            repeat = false;
-          };
-          "Mod+P" = {
-            action = "window-toggle-pinned";
-            repeat = false;
-          };
-          "Mod+M" = {
-            action = "window-toggle-maximize-to-edges";
-            repeat = false;
-          };
-          "Mod+F" = {
-            action = "window-toggle-fullscreen";
-            repeat = false;
-          };
-          "Mod+Ctrl+F" = {
-            action = "window-toggle-maximize";
-            repeat = false;
-          };
-          "Mod+R" = "window-cycle-primary-extent";
-          "Mod+Shift+R" = "window-cycle-primary-extent-back";
-          "Mod+Comma" = "window-consume-left";
-          "Mod+Period" = "window-consume-right";
-          "Mod+Ctrl+Comma" = "window-consume-from-left";
-          "Mod+Ctrl+Period" = "window-consume-from-right";
-          # Needs layout.mode = "dwindle".
-          # "Mod+Alt+T" = "layout-toggle-split"
-          "Mod+W" = {
-            action = "column-toggle-tabbed";
-            repeat = false;
-          };
-          "Mod+Alt+Right" = "column-focus-tab-next";
-          "Mod+Alt+Left" = "column-focus-tab-previous";
-          "Mod+WheelUp" = "window-focus-left";
-          "Mod+WheelDown" = "window-focus-right";
-          "Mod+O" = {
-            action = "overview-toggle";
-            repeat = false;
-          };
-          # Workspaces
-          # Move the whole workspace, retaining its name, layout, and windows.
-          # "Mod+Ctrl+Page_Down" = "workspace-move-to-output-next"
-          # "Mod+Ctrl+Page_Up" = "workspace-move-to-output-previous"
-          # "Mod+Ctrl+W" = "workspace-move-to-output current WEB --output DP-1"
-          "Mod+1" = "workspace-switch 1";
-          "Mod+2" = "workspace-switch 2";
-          "Mod+3" = "workspace-switch 3";
-          "Mod+4" = "workspace-switch 4";
-          "Mod+5" = "workspace-switch 5";
-          "Mod+6" = "workspace-switch 6";
-          "Mod+7" = "workspace-switch 7";
-          "Mod+8" = "workspace-switch 8";
-          "Mod+9" = "workspace-switch 9";
-          "Mod+Shift+1" = "window-move-to-workspace 1";
-          "Mod+Shift+2" = "window-move-to-workspace 2";
-          "Mod+Shift+3" = "window-move-to-workspace 3";
-          "Mod+Shift+4" = "window-move-to-workspace 4";
-          "Mod+Shift+5" = "window-move-to-workspace 5";
-          "Mod+Shift+6" = "window-move-to-workspace 6";
-          "Mod+Shift+7" = "window-move-to-workspace 7";
-          "Mod+Shift+8" = "window-move-to-workspace 8";
-          "Mod+Shift+9" = "window-move-to-workspace 9";
-          # Scratchpad
-          "Mod+Shift+Space" = {
-            action = "window-move-to-scratchpad";
-            repeat = false;
-          };
-          "Mod+Space" = "scratchpad-toggle";
-          "Mod+Ctrl+Space" = {
-            action = "window-restore-from-scratchpad";
-            repeat = false;
-          };
-          "Mod+Tab" = "scratchpad-focus-next";
-        };
-        window_rule = [
-          { blur = false; }
-          {
-            match.app_id = "^dev.noctalia.Noctalia$";
-            default_floating = true;
-            default_floating_size_px = {
-              width = 1020;
-              height = 900;
-            };
-          }
-          {
-            match.app_id = "^dev.noctalia.UmbrielSharePicker$";
-            default_floating = true;
-            default_floating_size_px = {
-              width = 800;
-              height = 600;
-            };
-          }
-          {
-            match.title = "^(Picture-in-Picture|Picture in picture)$";
-            default_floating = true;
-            default_maximize = false;
-            default_position = {
-              x = 20;
-              y = 20;
-              anchor = "bottom_right";
-            };
-          }
-          {
-            match.title = "^notificationtoasts_.+_desktop";
-            default_position = {
-              x = 0;
-              y = 0;
-              anchor = "bottom_right";
-            };
-            default_focused = false;
-            default_pinned = true;
-          }
-        ];
-        layer_rule = [
-          {
-            match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^\"]*)$";
-            blur = true;
-            blur_ignore_alpha = 0.5;
-            blur_popups = true;
-          }
-          {
-            match.namespace = "^noctalia-(notification|dock|panel|attached-panel|osd)$";
-            blur_optimized = false;
-          }
-        ];
-        hot_corners.top_left = {
-          enabled = true;
-          delay_ms = 500;
-          action = "overview-open";
         };
       };
     };
@@ -820,11 +624,11 @@
       checkConfig = true;
       package =
         let
-          fivefivezero = fetchTarball {
-            url = "https://github.com/NixOS/nixpkgs/archive/0367aa25ca64493e91afc95ccde0548e219c6ab0.tar.gz";
-            sha256 = "sha256-AoRrJjINnO9AmfBuIN8a+hqMURH2wieIhWEpumiA0Zg=";
+          fivesevenzero = fetchTarball {
+            url = "https://github.com/NixOS/nixpkgs/archive/d17d4d68d6be8fd27e6238db93c19eaf165d5d00.tar.gz";
+            sha256 = "sha256-tRLepHDE2dvPNm+ZOLXbBMCdPoIL1lLP1+Yrwt5s0pQ=";
           };
-          pinnedPkgs = import fivefivezero { system = pkgs.system; };
+          pinnedPkgs = import fivesevenzero { system = pkgs.system; };
         in
         pinnedPkgs.noctalia;
       settings = {
@@ -975,6 +779,407 @@
           monitors.DP-2.path = "/home/loganp/Pictures/backgrounds-rose-pine/felix-bacher--jEEnRx38wo.jpg";
         };
         weather.unit = "imperial";
+      };
+    };
+    umbriel = {
+      enable = true;
+      settings = {
+        general = {
+          autostart = [ "noctalia" ];
+          xwayland = true;
+          show_cheatsheet = false;
+          focus_on_activate = false;
+        };
+        output."ASUSTek COMPUTER INC XG27AQDMES W3LMTR023783" = {
+          focus_at_startup = true;
+          mode = "2560x1440@239.970";
+          hdr = "on";
+          sdr_white = 400;
+          bit_depth = 10;
+          tearing = true;
+        };
+        layout = {
+          gap = 0;
+          scrolling.default_extent_fraction = 0.5;
+          extent_presets = [
+            0.333
+            0.5
+            0.667
+          ];
+        };
+        appearance = {
+          border_width = 1;
+          outer_border_width = 0;
+          corner_radius = 0;
+          blur.enabled = false;
+        };
+        input.cursor.theme = "BreezeX-RosePine-Linux";
+        colors.border = {
+          focused = "#26233AFF";
+          unfocused = "#21202EFF";
+          outer = "#000000FF";
+        };
+        keybinds = {
+          # Applications and session
+          "Mod+Return" = {
+            action = "spawn kitty";
+            repeat = false;
+          };
+          "Mod+B" = {
+            action = "spawn firefox";
+            repeat = false;
+          };
+          "Mod+N" = {
+            action = "spawn nautilus -w ~";
+            repeat = false;
+          };
+          "Mod+Space" = "spawn noctalia msg panel-toggle launcher";
+          "Mod+Q" = {
+            action = "window-close";
+            repeat = false;
+          };
+          "Mod+Escape" = "session-quit";
+          "Mod+Shift+Escape" = {
+            action = "shortcuts-inhibit-toggle";
+            allow_when_inhibited = true;
+            repeat = false;
+          };
+          # Media, volume and brightness
+          "XF86AudioRaiseVolume" = {
+            action = "spawn noctalia msg volume-up";
+            allow_when_locked = true;
+          };
+          "XF86AudioLowerVolume" = {
+            action = "spawn noctalia msg volume-down";
+            allow_when_locked = true;
+          };
+          "XF86AudioMute" = {
+            action = "spawn noctalia msg volume-mute";
+            allow_when_locked = true;
+            repeat = false;
+          };
+          "XF86AudioPlay" = {
+            action = "spawn noctalia msg media toggle";
+            allow_when_locked = true;
+            repeat = false;
+          };
+          "XF86AudioNext" = {
+            action = "spawn noctalia msg media next";
+            allow_when_locked = true;
+          };
+          "XF86AudioPrev" = {
+            action = "spawn noctalia msg media previous";
+            allow_when_locked = true;
+          };
+          "XF86MonBrightnessUp" = {
+            action = "spawn noctalia msg brightness-up";
+            allow_when_locked = true;
+          };
+          "XF86MonBrightnessDown" = {
+            action = "spawn noctalia msg brightness-down";
+            allow_when_locked = true;
+          };
+          # Focus and movement
+          "Mod+Left" = "window-focus-left";
+          "Mod+Down" = "window-focus-down";
+          "Mod+Up" = "window-focus-up";
+          "Mod+Right" = "window-focus-right";
+          "Mod+H" = "window-focus-left";
+          "Mod+J" = "window-focus-down";
+          "Mod+K" = "window-focus-up";
+          "Mod+L" = "window-focus-right";
+          "Mod+F1" = "window-focus-next";
+          "Mod+Shift+Left" = "column-move-left";
+          "Mod+Shift+Down" = "window-move-down";
+          "Mod+Shift+Up" = "window-move-up";
+          "Mod+Shift+Right" = "column-move-right";
+          # Window state and layout
+          "Mod+T" = {
+            action = "window-toggle-floating";
+            repeat = false;
+          };
+          "Mod+Shift+T" = {
+            action = "window-focus-switch-floating";
+            repeat = false;
+          };
+          "Mod+P" = {
+            action = "window-toggle-pinned";
+            repeat = false;
+          };
+          "Mod+M" = {
+            action = "window-toggle-maximize-to-edges";
+            repeat = false;
+          };
+          "Mod+F" = {
+            action = "window-toggle-fullscreen";
+            repeat = false;
+          };
+          "Mod+Ctrl+F" = {
+            action = "window-toggle-maximize";
+            repeat = false;
+          };
+          "Mod+R" = "window-cycle-primary-extent";
+          "Mod+Shift+R" = "window-cycle-primary-extent-back";
+          "Mod+Minus" = "window-modify-primary-extent -0.02";
+          "Mod+Equal" = "window-modify-primary-extent +0.02";
+          "Mod+Ctrl+Minus" = "window-modify-secondary-extent -0.02";
+          "Mod+Ctrl+Equal" = "window-modify-secondary-extent +0.02";
+          "Mod+Comma" = "window-consume-left";
+          "Mod+Period" = "window-consume-right";
+          "Mod+Ctrl+Comma" = "window-consume-from-left";
+          "Mod+Ctrl+Period" = "window-consume-from-right";
+          "Mod+W" = {
+            action = "column-toggle-tabbed";
+            repeat = false;
+          };
+          "Mod+Alt+Right" = "column-focus-tab-next";
+          "Mod+Alt+Left" = "column-focus-tab-previous";
+          "Mod+WheelUp" = "window-focus-left";
+          "Mod+WheelDown" = "window-focus-right";
+          "Mod+O" = {
+            action = "overview-toggle";
+            repeat = false;
+          };
+          # Workspaces
+          "Mod+1" = "workspace-switch 1";
+          "Mod+2" = "workspace-switch 2";
+          "Mod+3" = "workspace-switch 3";
+          "Mod+4" = "workspace-switch 4";
+          "Mod+5" = "workspace-switch 5";
+          "Mod+6" = "workspace-switch 6";
+          "Mod+7" = "workspace-switch 7";
+          "Mod+8" = "workspace-switch 8";
+          "Mod+9" = "workspace-switch 9";
+          "Mod+Shift+1" = "window-move-to-workspace 1";
+          "Mod+Shift+2" = "window-move-to-workspace 2";
+          "Mod+Shift+3" = "window-move-to-workspace 3";
+          "Mod+Shift+4" = "window-move-to-workspace 4";
+          "Mod+Shift+5" = "window-move-to-workspace 5";
+          "Mod+Shift+6" = "window-move-to-workspace 6";
+          "Mod+Shift+7" = "window-move-to-workspace 7";
+          "Mod+Shift+8" = "window-move-to-workspace 8";
+          "Mod+Shift+9" = "window-move-to-workspace 9";
+          # Scratchpad
+          "Mod+Shift+Space" = {
+            action = "window-move-to-scratchpad";
+            repeat = false;
+          };
+          #"Mod+Space" = "scratchpad-toggle";
+          "Mod+Ctrl+Space" = {
+            action = "window-restore-from-scratchpad";
+            repeat = false;
+          };
+          "Mod+Tab" = "scratchpad-focus-next";
+        };
+        window_rule = [
+          { blur = false; }
+          {
+            match.app_id = "^dev.noctalia.Noctalia$";
+            default_floating = true;
+            default_floating_size_px = {
+              width = 1020;
+              height = 900;
+            };
+          }
+          {
+            match.app_id = "^dev.noctalia.UmbrielSharePicker$";
+            default_floating = true;
+            default_floating_size_px = {
+              width = 800;
+              height = 600;
+            };
+          }
+          {
+            match.title = "^(Picture-in-Picture|Picture in picture)$";
+            default_floating = true;
+            default_maximize = false;
+            default_position = {
+              x = 20;
+              y = 20;
+              anchor = "bottom_right";
+            };
+          }
+          {
+            match.title = "^notificationtoasts_.+_desktop";
+            default_position = {
+              x = 0;
+              y = 0;
+              anchor = "bottom_right";
+            };
+            default_focused = false;
+            default_pinned = true;
+          }
+        ];
+        layer_rule = [
+          {
+            match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^\"]*)$";
+            blur = true;
+            blur_ignore_alpha = 0.5;
+            blur_popups = true;
+          }
+          {
+            match.namespace = "^noctalia-(notification|dock|panel|attached-panel|osd)$";
+            blur_optimized = false;
+          }
+        ];
+        hot_corners.top_left = {
+          enabled = true;
+          delay_ms = 500;
+          action = "overview-open";
+        };
+      };
+    };
+    k9s = {
+      enable = true;
+      settings = {
+        k9s = {
+          refreshRate = 3;
+          logger.textWrap = true;
+          ui = {
+            enableMouse = true;
+            logoless = true;
+            noIcons = true;
+            reactive = true;
+            skin = "rose-pine";
+          };
+        };
+      };
+      skins.rose-pine = {
+        k9s = {
+          body = {
+            fgColor = c.text;
+            bgColor = c.base;
+            logoColor = c.iris;
+          };
+          prompt = {
+            fgColor = c.text;
+            bgColor = c.surface;
+            suggestColor = c.foam;
+          };
+          info = {
+            fgColor = c.pine;
+            sectionColor = c.text;
+          };
+          help = {
+            fgColor = c.text;
+            bgColor = c.base;
+            sectionColor = c.pine;
+            keyColor = c.foam;
+            numKeyColor = c.rose;
+          };
+          dialog = {
+            fgColor = c.text;
+            bgColor = c.overlay;
+            buttonFgColor = c.base;
+            buttonBgColor = c.text;
+            buttonFocusFgColor = c.base;
+            buttonFocusBgColor = c.iris;
+            labelFgColor = c.rose;
+            fieldFgColor = c.text;
+          };
+          frame = {
+            border = {
+              fgColor = c.hlMed;
+              focusColor = c.iris;
+            };
+            menu = {
+              fgColor = c.text;
+              fgStyle = "dim";
+              keyColor = c.foam;
+              numKeyColor = c.rose;
+            };
+            crumbs = {
+              fgColor = c.text;
+              bgColor = c.iris;
+              activeColor = c.rose;
+            };
+            title = {
+              fgColor = c.text;
+              bgColor = c.surface;
+              highlightColor = c.iris;
+              counterColor = c.gold;
+              filterColor = c.pine;
+            };
+            status = {
+              newColor = c.foam;
+              modifyColor = c.iris;
+              addColor = c.pine;
+              pendingColor = c.gold;
+              errorColor = c.love;
+              highlightColor = c.rose;
+              killColor = c.iris;
+              completedColor = c.subtle;
+            };
+          };
+          views = {
+            table = {
+              fgColor = c.text;
+              bgColor = c.base;
+              cursorFgColor = c.surface;
+              cursorBgColor = c.hlMed;
+              markColor = c.pine;
+              header = {
+                fgColor = c.gold;
+                bgColor = c.base;
+                sorterColor = c.rose;
+              };
+            };
+            xray = {
+              fgColor = c.text;
+              bgColor = c.base;
+              cursorColor = c.hlHigh;
+              cursorTextColor = c.text;
+              graphicColor = c.iris;
+              showIcons = false;
+            };
+            charts = {
+              bgColor = c.base;
+              chartBgColor = c.surface;
+              dialBgColor = c.overlay;
+              defaultDialColors = [
+                c.iris
+                c.foam
+                c.pine
+                c.gold
+                c.rose
+                c.love
+              ];
+              defaultChartColors = [
+                c.iris
+                c.foam
+                c.pine
+                c.gold
+                c.rose
+                c.love
+              ];
+              resourceColors = {
+                cpu = [
+                  c.iris
+                  c.foam
+                ];
+                mem = [
+                  c.gold
+                  c.love
+                ];
+              };
+            };
+            yaml = {
+              keyColor = c.pine;
+              valueColor = c.text;
+              colonColor = c.subtle;
+            };
+            logs = {
+              fgColor = c.text;
+              bgColor = c.base;
+              indicator = {
+                fgColor = c.text;
+                bgColor = c.surface;
+                toggleOnColor = c.pine;
+                toggleOffColor = c.subtle;
+              };
+            };
+          };
+        };
       };
     };
   };

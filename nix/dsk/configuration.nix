@@ -237,6 +237,7 @@
       stow
       sysstat
       terraform-ls
+      tflint
       tmux
       tree-sitter
       uv

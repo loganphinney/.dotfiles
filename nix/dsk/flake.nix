@@ -8,7 +8,7 @@
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
     niri.url = "github:epireyn/niri-flake";
     niri.inputs.nixpkgs.follows = "nixpkgs";
-    umbriel.url = "github:noctalia-dev/umbriel/cachix";
+    umbriel.url = "github:noctalia-dev/umbriel/6313df92ff369ae9e3e35c2a4370178dd565189b";
   };
   outputs =
     inputs@{

@@ -1,4 +1,10 @@
-{ pkgs, lib, ... }: {
+{
+  pkgs,
+  lib,
+  inputs,
+  ...
+}:
+{
   imports = [ ./hardware-configuration.nix ];
   system.stateVersion = "26.05";
   nix.settings = {
@@ -36,6 +42,7 @@
       LIBVA_DRIVER_NAME = "iHD";
     };
     systemPackages = with pkgs; [
+      inputs.agenix.packages.${pkgs.stdenv.hostPlatform.system}.default
       bash-language-server
       btop
       cargo
@@ -78,6 +85,28 @@
       zsh-patina
     ];
   };
+  age.secrets = {
+    proton-key = {
+      file = ./secrets/proton.key.age;
+      path = "/run/secrets/proton.key";
+      mode = "0400";
+      owner = "systemd-network";
+      group = "systemd-network";
+    };
+    k3s-key = {
+      file = ./secrets/k3s.key.age;
+      path = "/run/k3s-share/k3s.key";
+      symlink = false;
+      mode = "0444";
+    };
+    grafana-key = {
+      file = ./secrets/grafana.key.age;
+      path = "/run/secrets/grafana.key";
+      mode = "0400";
+      owner = "grafana";
+      group = "grafana";
+    };
+  };
   users = {
     users.root = {
       shell = pkgs.zsh;
@@ -91,22 +120,6 @@
       shell = pkgs.zsh;
     };
     groups.media = { };
-  };
-  age.secrets = {
-    proton-key = {
-      file = ./secrets/proton.key.age;
-      path = "/run/secrets/proton.key";
-      mode = "0400";
-      owner = "systemd-network";
-      group = "root";
-    };
-    grafana-key = {
-      file = ./secrets/grafana.key.age;
-      path = "/run/secrets/grafana.key";
-      mode = "0400";
-      owner = "grafana";
-      group = "root";
-    };
   };
   programs = {
     nh = {
@@ -122,7 +135,7 @@
       enableCompletion = true;
       enableGlobalCompInit = false;
       promptInit = ''
-        PROMPT="%B%F{1}[%1~]%f%b%F{8}%#%f "
+        PROMPT="%B%F{1}[lab:%1~]%f%b%F{8}%#%f "
       '';
     };
     neovim.enable = true;
@@ -131,7 +144,7 @@
       enableMotdInSSHD = true;
       settings.banner = {
         color = "white";
-        command = "${pkgs.fastfetch}/bin/fastfetch --pipe false --structure-disabled title:shell:terminal:packages:display:locale --logo-color-1 yellow --logo-color-2 green --logo-color-3 blue --logo-color-4 magenta --logo-color-5 red --logo-color-6 cyan";
+        command = "${pkgs.fastfetch}/bin/fastfetch --pipe false --structure-disabled title:shell:separator:terminal:packages:display:locale --logo-color-1 yellow --logo-color-2 green --logo-color-3 blue --logo-color-4 magenta --logo-color-5 red --logo-color-6 cyan";
       };
     };
   };
